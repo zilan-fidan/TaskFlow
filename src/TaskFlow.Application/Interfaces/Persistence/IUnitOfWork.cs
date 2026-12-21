@@ -7,5 +7,9 @@ namespace TaskFlow.Application.Interfaces.Persistence;
 public interface IUnitOfWork
 {
     /// <returns>Etkilenen kayıt sayısı.</returns>
+    /// <exception cref="Exceptions.DuplicateEmailException">
+    /// Kaydedilen kullanıcının e-postası başka bir hesapta zaten varsa. Bu durumda hiçbir değişiklik
+    /// kaydedilmez, ancak bekleyen değişiklikler kapsamda kalır; kapsam yeniden kullanılmamalıdır.
+    /// </exception>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,4 @@
-using System.Net.Mail;
+using TaskFlow.Domain.Common;
 
 namespace TaskFlow.Domain.Entities;
 
@@ -72,11 +72,9 @@ public class UserAccount
             throw new ArgumentException("E-posta adresi boş olamaz.", nameof(email));
         }
 
-        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var normalizedEmail = EmailAddressRules.Normalize(email);
 
-        // MailAddress "Ad <adres>" biçimini de kabul ettiği için yalnızca çıplak adres eşleşmesine izin verilir.
-        if (!MailAddress.TryCreate(normalizedEmail, out var address)
-            || address.Address != normalizedEmail)
+        if (!EmailAddressRules.IsValidNormalized(normalizedEmail))
         {
             throw new ArgumentException("E-posta adresi geçerli bir biçimde değil.", nameof(email));
         }

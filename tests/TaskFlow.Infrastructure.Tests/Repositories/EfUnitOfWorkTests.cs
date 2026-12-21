@@ -1,4 +1,6 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using TaskFlow.Application.Exceptions;
 using TaskFlow.Domain.Entities;
 using TaskFlow.Domain.Enums;
 
@@ -137,5 +139,60 @@ public class EfUnitOfWorkTests : SqliteDatabaseTestBase
         // Assert
         await using var verifyContext = CreateContext();
         Assert.Equal(0, await verifyContext.UserAccounts.CountAsync());
+    }
+
+    // Duplicate email translation
+
+    [Fact]
+    public async Task SaveChangesAsync_WithDuplicateEmail_ThrowsDuplicateEmailException()
+    {
+        // Arrange
+        await SeedUserAsync("ayse@example.com");
+
+        // Act
+        DuplicateEmailException exception;
+        await using (var scope = CreateScope())
+        {
+            await scope.Users.AddAsync(new UserAccount("Başka", "AYSE@example.com", "hash"));
+            exception = await Assert.ThrowsAsync<DuplicateEmailException>(() => scope.UnitOfWork.SaveChangesAsync());
+        }
+
+        // Assert
+        var dbUpdateException = Assert.IsType<DbUpdateException>(exception.InnerException);
+        Assert.IsType<SqliteException>(dbUpdateException.InnerException);
+        Assert.DoesNotContain("ayse@example.com", exception.Message);
+        await using var verifyContext = CreateContext();
+        Assert.Equal(1, await verifyContext.UserAccounts.CountAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_WithDuplicatePrimaryKey_IsNotTranslated()
+    {
+        // Arrange: farklı e-postalı ama aynı Id'li kullanıcı; yalnızca UserAccounts.Id kısıtı ihlal edilir.
+        // Id'nin setter'ı private olduğu için test amacıyla yansıma (reflection) ile atanır.
+        var existing = await SeedUserAsync("ayse@example.com");
+        var clash = new UserAccount("Başka", "baska@example.com", "hash");
+        typeof(UserAccount).GetProperty(nameof(UserAccount.Id))!.SetValue(clash, existing.Id);
+
+        // Act
+        await using var scope = CreateScope();
+        await scope.Users.AddAsync(clash);
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => scope.UnitOfWork.SaveChangesAsync());
+
+        // Assert
+        var sqliteException = Assert.IsType<SqliteException>(exception.InnerException);
+        Assert.Contains("UserAccounts.Id", sqliteException.Message);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_WithForeignKeyViolation_IsNotTranslated()
+    {
+        // Arrange
+        await using var scope = CreateScope();
+        await scope.Projects.AddAsync(new Project(Guid.CreateVersion7(), "Sahipsiz"));
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => scope.UnitOfWork.SaveChangesAsync());
+        Assert.IsType<SqliteException>(exception.InnerException);
     }
 }
