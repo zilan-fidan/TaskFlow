@@ -10,7 +10,7 @@ internal static class GeminiResponses
     {
         ["id"] = "v1_test",
         ["object"] = "interaction",
-        ["model"] = "gemini-3.8-flash",
+        ["model"] = "gemini-3.5-flash-lite",
         ["status"] = status,
         ["steps"] = new JsonArray(new JsonObject
         {

@@ -8,7 +8,7 @@ public sealed class GeminiOptions
 {
     public const string ApiKeyVariable = "GEMINI_API_KEY";
     public const string ModelVariable = "TASKFLOW_GEMINI_MODEL";
-    public const string DefaultModel = "gemini-3.8-flash";
+    public const string DefaultModel = "gemini-3.5-flash-lite";
     public static readonly Uri DefaultEndpoint = new("https://generativelanguage.googleapis.com/v1beta/interactions");
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 

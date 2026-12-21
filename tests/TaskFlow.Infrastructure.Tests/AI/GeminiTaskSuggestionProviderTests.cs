@@ -68,7 +68,7 @@ public class GeminiTaskSuggestionProviderTests
 
         using var body = JsonDocument.Parse(request.Body!);
         var root = body.RootElement;
-        Assert.Equal("gemini-3.8-flash", root.GetProperty("model").GetString());
+        Assert.Equal("gemini-3.5-flash-lite", root.GetProperty("model").GetString());
         Assert.False(root.GetProperty("store").GetBoolean());
         Assert.Contains("Türkçe", root.GetProperty("system_instruction").GetString());
 
@@ -134,7 +134,7 @@ public class GeminiTaskSuggestionProviderTests
         var options = GeminiOptions.FromEnvironment(name => name == "TASKFLOW_GEMINI_MODEL" ? model : null);
 
         // Assert
-        Assert.Equal("gemini-3.8-flash", options.Model);
+        Assert.Equal("gemini-3.5-flash-lite", options.Model);
         Assert.False(options.IsConfigured);
     }
 
