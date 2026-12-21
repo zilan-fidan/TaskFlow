@@ -26,6 +26,21 @@ public sealed class NotificationRepository : INotificationRepository
             .ThenByDescending(notification => notification.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Notification>> ListUnreadByUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        await _context.Notifications
+            .Where(notification => notification.UserId == userId && notification.ReadAtUtc == null)
+            .OrderByDescending(notification => notification.CreatedAtUtc)
+            .ThenByDescending(notification => notification.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        _context.Notifications
+            .CountAsync(
+                notification => notification.UserId == userId && notification.ReadAtUtc == null,
+                cancellationToken);
+
     public async Task<IReadOnlyList<DeadlineReminderKey>> ListDeadlineReminderKeysAsync(
         Guid userId,
         IReadOnlyCollection<Guid> workItemIds,

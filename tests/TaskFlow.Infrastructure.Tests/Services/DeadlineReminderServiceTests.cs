@@ -26,6 +26,12 @@ public class DeadlineReminderServiceTests : SqliteDatabaseTestBase
         public Task<IReadOnlyList<Notification>> ListByUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
             inner.ListByUserAsync(userId, cancellationToken);
 
+        public Task<IReadOnlyList<Notification>> ListUnreadByUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            inner.ListUnreadByUserAsync(userId, cancellationToken);
+
+        public Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            inner.CountUnreadAsync(userId, cancellationToken);
+
         public Task<IReadOnlyList<DeadlineReminderKey>> ListDeadlineReminderKeysAsync(
             Guid userId,
             IReadOnlyCollection<Guid> workItemIds,

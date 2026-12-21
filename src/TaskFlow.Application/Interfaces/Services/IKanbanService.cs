@@ -17,6 +17,8 @@ public interface IKanbanService
     /// <summary>
     /// Görevi taşır, etkilenen sütunların Position değerlerini 0'dan kesintisiz yeniden düzenler
     /// ve güncel panoyu döndürür. Değişiklik yoksa kaydetme yapılmaz.
+    /// Görevin durumu değişirse aynı kaydetme işleminde görev sahibine bir StatusChanged bildirimi eklenir;
+    /// aynı sütunda yeniden sıralama bildirim üretmez.
     /// </summary>
     Task<ServiceResult<KanbanBoardDto>> MoveWorkItemAsync(
         Guid ownerId,

@@ -25,7 +25,11 @@ public class KanbanServiceTests : SqliteDatabaseTestBase
     {
         var context = CreateContext();
         var unitOfWork = new TrackingUnitOfWork(new EfUnitOfWork(context)) { FailWith = saveFailure };
-        var service = new KanbanService(new ProjectRepository(context), new WorkItemRepository(context), unitOfWork);
+        var service = new KanbanService(
+            new ProjectRepository(context),
+            new WorkItemRepository(context),
+            new NotificationRepository(context),
+            unitOfWork);
         return new ServiceScope { Context = context, UnitOfWork = unitOfWork, Service = service };
     }
 
@@ -662,5 +666,248 @@ public class KanbanServiceTests : SqliteDatabaseTestBase
             () => scope.Service.MoveWorkItemAsync(owner.Id, a.Id, Move(WorkItemStatus.Done, 0), cancellation.Token));
 
         Assert.Equal(WorkItemStatus.Todo, (await LoadAsync(a.Id)).Status);
+    }
+
+    // StatusChanged notifications
+
+    private async Task<List<Notification>> ReadNotificationsAsync()
+    {
+        await using var context = CreateContext();
+        return await context.Notifications.ToListAsync();
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_ToOtherColumn_CreatesStatusChangedNotificationInSameSave()
+    {
+        // Arrange
+        var (owner, project) = await SeedOwnerWithProjectAsync();
+        var item = Item(project.Id, "Arayüz tasarımı", WorkItemStatus.Todo, 0);
+        await SeedAsync(item);
+        await using var scope = CreateServiceScope();
+
+        // Act
+        var result = await scope.Service.MoveWorkItemAsync(owner.Id, item.Id, Move(WorkItemStatus.InProgress, 0));
+
+        // Assert
+        Assert.Equal(ServiceResultStatus.Success, result.Status);
+        Assert.Equal(1, scope.UnitOfWork.SaveCount);
+        Assert.Equal(WorkItemStatus.InProgress, (await LoadAsync(item.Id)).Status);
+
+        var notification = Assert.Single(await ReadNotificationsAsync());
+        Assert.Equal(NotificationType.StatusChanged, notification.Type);
+        Assert.Equal(owner.Id, notification.UserId);
+        Assert.Equal(item.Id, notification.WorkItemId);
+        Assert.Null(notification.ReminderDueAtUtc);
+        Assert.False(notification.IsRead);
+        Assert.Equal("Görev durumu değişti", notification.Title);
+        Assert.Equal(
+            "\"Arayüz tasarımı\" görevi Yapılacak durumundan Devam Ediyor durumuna taşındı.",
+            notification.Message);
+    }
+
+    [Theory]
+    [InlineData(WorkItemStatus.Todo, WorkItemStatus.InProgress, "Yapılacak", "Devam Ediyor")]
+    [InlineData(WorkItemStatus.Todo, WorkItemStatus.Done, "Yapılacak", "Tamamlandı")]
+    [InlineData(WorkItemStatus.InProgress, WorkItemStatus.Todo, "Devam Ediyor", "Yapılacak")]
+    [InlineData(WorkItemStatus.InProgress, WorkItemStatus.Done, "Devam Ediyor", "Tamamlandı")]
+    [InlineData(WorkItemStatus.Done, WorkItemStatus.Todo, "Tamamlandı", "Yapılacak")]
+    [InlineData(WorkItemStatus.Done, WorkItemStatus.InProgress, "Tamamlandı", "Devam Ediyor")]
+    public async Task MoveWorkItemAsync_StatusChange_UsesTurkishStatusNames(
+        WorkItemStatus from,
+        WorkItemStatus to,
+        string fromName,
+        string toName)
+    {
+        // Arrange
+        var (owner, project) = await SeedOwnerWithProjectAsync();
+        var item = Item(project.Id, "Rapor", from, 0);
+        await SeedAsync(item);
+        await using var scope = CreateServiceScope();
+
+        // Act
+        await scope.Service.MoveWorkItemAsync(owner.Id, item.Id, Move(to, 0));
+
+        // Assert
+        var notification = Assert.Single(await ReadNotificationsAsync());
+        Assert.Equal($"\"Rapor\" görevi {fromName} durumundan {toName} durumuna taşındı.", notification.Message);
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_IntoDone_SavesCompletionAndNotificationTogether()
+    {
+        // Arrange
+        var (owner, project) = await SeedOwnerWithProjectAsync();
+        var item = Item(project.Id, "Görev", WorkItemStatus.InProgress, 0);
+        await SeedAsync(item);
+        await using var scope = CreateServiceScope();
+
+        // Act
+        await scope.Service.MoveWorkItemAsync(owner.Id, item.Id, Move(WorkItemStatus.Done, 0));
+
+        // Assert
+        Assert.Equal(1, scope.UnitOfWork.SaveCount);
+        Assert.NotNull((await LoadAsync(item.Id)).CompletedAtUtc);
+        Assert.Single(await ReadNotificationsAsync());
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_WithinSameColumn_DoesNotCreateNotification()
+    {
+        // Arrange
+        var (owner, project, a, _, _, _) = await SeedTodoColumnAsync();
+        await using var scope = CreateServiceScope();
+
+        // Act
+        var result = await scope.Service.MoveWorkItemAsync(owner.Id, a.Id, Move(WorkItemStatus.Todo, 3));
+
+        // Assert
+        Assert.Equal(ServiceResultStatus.Success, result.Status);
+        Assert.Equal(1, scope.UnitOfWork.SaveCount);
+        Assert.Equal([("B", 0), ("C", 1), ("D", 2), ("A", 3)], await ReadColumnAsync(project.Id, WorkItemStatus.Todo));
+        Assert.Empty(await ReadNotificationsAsync());
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_ToCurrentPosition_DoesNotCreateNotification()
+    {
+        // Arrange
+        var (owner, _, _, b, _, _) = await SeedTodoColumnAsync();
+        await using var scope = CreateServiceScope();
+
+        // Act
+        await scope.Service.MoveWorkItemAsync(owner.Id, b.Id, Move(WorkItemStatus.Todo, 1));
+
+        // Assert
+        Assert.Equal(0, scope.UnitOfWork.SaveCount);
+        Assert.Empty(await ReadNotificationsAsync());
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_RepeatedStatusChanges_CreateOneNotificationEach()
+    {
+        // Arrange
+        var (owner, project) = await SeedOwnerWithProjectAsync();
+        var item = Item(project.Id, "Görev", WorkItemStatus.Todo, 0);
+        await SeedAsync(item);
+
+        // Act: Todo → InProgress → Todo → InProgress (StatusChanged unique indeksle kısıtlanmaz).
+        foreach (var status in new[] { WorkItemStatus.InProgress, WorkItemStatus.Todo, WorkItemStatus.InProgress })
+        {
+            await using var scope = CreateServiceScope();
+            await scope.Service.MoveWorkItemAsync(owner.Id, item.Id, Move(status, 0));
+        }
+
+        // Assert
+        var notifications = await ReadNotificationsAsync();
+        Assert.Equal(3, notifications.Count);
+        Assert.All(notifications, n =>
+        {
+            Assert.Equal(NotificationType.StatusChanged, n.Type);
+            Assert.Equal(item.Id, n.WorkItemId);
+        });
+    }
+
+    [Theory]
+    [InlineData(WorkItemStatus.InProgress, -1)]
+    [InlineData(WorkItemStatus.InProgress, 1)]
+    [InlineData((WorkItemStatus)99, 0)]
+    public async Task MoveWorkItemAsync_InvalidMove_DoesNotCreateNotification(WorkItemStatus status, int position)
+    {
+        // Arrange
+        var (owner, _, a, _, _, _) = await SeedTodoColumnAsync();
+        await using var scope = CreateServiceScope();
+
+        // Act
+        var result = await scope.Service.MoveWorkItemAsync(owner.Id, a.Id, Move(status, position));
+
+        // Assert
+        Assert.Equal(ServiceResultStatus.InvalidInput, result.Status);
+        Assert.False(scope.Context.ChangeTracker.HasChanges());
+        Assert.Empty(await ReadNotificationsAsync());
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_OtherUsersWorkItem_DoesNotCreateNotification()
+    {
+        // Arrange
+        var (_, _, a, _, _, _) = await SeedTodoColumnAsync();
+        var stranger = await SeedUserAsync("stranger@example.com");
+        await using var scope = CreateServiceScope();
+
+        // Act
+        var result = await scope.Service.MoveWorkItemAsync(stranger.Id, a.Id, Move(WorkItemStatus.Done, 0));
+
+        // Assert
+        Assert.Equal(ServiceResultStatus.NotFound, result.Status);
+        Assert.Empty(await ReadNotificationsAsync());
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_WhenSaveFails_PersistsNeitherMoveNorNotification()
+    {
+        // Arrange
+        var (owner, project, a, _, _, _) = await SeedTodoColumnAsync();
+        await using var scope = CreateServiceScope(saveFailure: new DbUpdateException("Beklenmeyen veritabanı hatası"));
+
+        // Act
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => scope.Service.MoveWorkItemAsync(owner.Id, a.Id, Move(WorkItemStatus.InProgress, 0)));
+
+        // Assert
+        Assert.Empty(await ReadNotificationsAsync());
+        Assert.Equal(WorkItemStatus.Todo, (await LoadAsync(a.Id)).Status);
+        Assert.Empty(await ReadColumnAsync(project.Id, WorkItemStatus.InProgress));
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_WhenDatabaseRejectsNotificationInsert_RollsBackMoveToo()
+    {
+        // Arrange: test veritabanında bildirim eklemeyi reddeden bir trigger; görev güncellemeleri
+        // ile bildirim aynı işlemde olduğundan hiçbiri kalıcı olmamalıdır.
+        var (owner, project) = await SeedOwnerWithProjectAsync();
+        var item = Item(project.Id, "Görev", WorkItemStatus.Todo, 0);
+        var other = Item(project.Id, "Diğer", WorkItemStatus.Todo, 1);
+        await SeedAsync(item, other);
+        await using (var command = Connection.CreateCommand())
+        {
+            command.CommandText = """
+                CREATE TRIGGER reject_notifications BEFORE INSERT ON Notifications
+                BEGIN SELECT RAISE(ABORT, 'bildirim reddedildi'); END;
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await using var scope = CreateServiceScope();
+
+        // Act
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => scope.Service.MoveWorkItemAsync(owner.Id, item.Id, Move(WorkItemStatus.InProgress, 0)));
+
+        // Assert
+        Assert.Empty(await ReadNotificationsAsync());
+        var savedItem = await LoadAsync(item.Id);
+        Assert.Equal(WorkItemStatus.Todo, savedItem.Status);
+        Assert.Equal(0, savedItem.Position);
+        Assert.Equal(1, (await LoadAsync(other.Id)).Position);
+    }
+
+    [Fact]
+    public async Task MoveWorkItemAsync_DoesNotTouchOtherUsersNotifications()
+    {
+        // Arrange
+        var (owner, project) = await SeedOwnerWithProjectAsync("owner@example.com");
+        var stranger = await SeedUserAsync("stranger@example.com");
+        var item = Item(project.Id, "Görev", WorkItemStatus.Todo, 0);
+        var strangerNote = new Notification(stranger.Id, "Başlık", "Mesaj", NotificationType.StatusChanged);
+        await SeedAsync(item, strangerNote);
+        await using var scope = CreateServiceScope();
+
+        // Act
+        await scope.Service.MoveWorkItemAsync(owner.Id, item.Id, Move(WorkItemStatus.Done, 0));
+
+        // Assert
+        var notifications = await ReadNotificationsAsync();
+        Assert.Equal(strangerNote.Id, Assert.Single(notifications, n => n.UserId == stranger.Id).Id);
+        Assert.Single(notifications, n => n.UserId == owner.Id);
     }
 }

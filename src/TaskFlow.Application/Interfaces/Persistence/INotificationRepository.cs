@@ -15,6 +15,15 @@ public interface INotificationRepository
     Task<IReadOnlyList<Notification>> ListByUserAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Kullanıcının okunmamış bildirimlerini en yeniden eskiye sıralı döndürür (CreatedAtUtc, ardından Id).
+    /// Döndürülen entity'ler izlenir; toplu okundu işaretleme için kullanılabilir.
+    /// </summary>
+    Task<IReadOnlyList<Notification>> ListUnreadByUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Kullanıcının okunmamış bildirim sayısını veritabanında hesaplar.</summary>
+    Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Kullanıcının verilen görevler için daha önce üretilmiş otomatik teslim tarihi bildirimlerinin
     /// anahtarlarını tek sorguda döndürür (ReminderDueAtUtc dolu olanlar). Salt okunurdur.
     /// </summary>

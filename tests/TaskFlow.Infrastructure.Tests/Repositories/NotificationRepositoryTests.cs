@@ -165,4 +165,50 @@ public class NotificationRepositoryTests : SqliteDatabaseTestBase
         await using var verifyContext = CreateContext();
         Assert.Equal(0, await verifyContext.Notifications.CountAsync());
     }
+
+    [Fact]
+    public async Task ListUnreadByUserAsync_ReturnsOnlyOwnUnreadNewestFirstAndTracked()
+    {
+        // Arrange
+        var owner = await SeedUserAsync("owner@example.com");
+        var stranger = await SeedUserAsync("stranger@example.com");
+        var unread = Enumerable.Range(0, 3).Select(i => CreateNotification(owner.Id, $"Okunmamış {i}")).ToList();
+        var read = CreateNotification(owner.Id, "Okunmuş");
+        read.MarkAsRead();
+        await SeedAsync([.. unread, read, CreateNotification(stranger.Id, "Yabancı")]);
+
+        var expectedIds = unread
+            .OrderByDescending(n => n.CreatedAtUtc)
+            .ThenByDescending(n => n.Id)
+            .Select(n => n.Id);
+        await using var scope = CreateScope();
+
+        // Act
+        var result = await scope.Notifications.ListUnreadByUserAsync(owner.Id);
+
+        // Assert
+        Assert.Equal(expectedIds, result.Select(n => n.Id));
+        Assert.All(result, n => Assert.Equal(EntityState.Unchanged, scope.Context.Entry(n).State));
+    }
+
+    [Fact]
+    public async Task CountUnreadAsync_CountsOnlyOwnUnreadInSingleQuery()
+    {
+        // Arrange
+        var owner = await SeedUserAsync("owner@example.com");
+        var stranger = await SeedUserAsync("stranger@example.com");
+        var read = CreateNotification(owner.Id);
+        read.MarkAsRead();
+        await SeedAsync(CreateNotification(owner.Id), CreateNotification(owner.Id), read, CreateNotification(stranger.Id));
+        await using var scope = CreateScope();
+
+        // Act
+        var ownerCount = await scope.Notifications.CountUnreadAsync(owner.Id);
+        var unknownCount = await scope.Notifications.CountUnreadAsync(Guid.CreateVersion7());
+
+        // Assert
+        Assert.Equal(2, ownerCount);
+        Assert.Equal(0, unknownCount);
+        Assert.Empty(scope.Context.ChangeTracker.Entries());
+    }
 }

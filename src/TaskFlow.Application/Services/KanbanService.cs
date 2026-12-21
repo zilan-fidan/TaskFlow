@@ -20,15 +20,18 @@ public sealed class KanbanService : IKanbanService
 
     private readonly IProjectRepository _projects;
     private readonly IWorkItemRepository _workItems;
+    private readonly INotificationRepository _notifications;
     private readonly IUnitOfWork _unitOfWork;
 
     public KanbanService(
         IProjectRepository projects,
         IWorkItemRepository workItems,
+        INotificationRepository notifications,
         IUnitOfWork unitOfWork)
     {
         _projects = projects;
         _workItems = workItems;
+        _notifications = notifications;
         _unitOfWork = unitOfWork;
     }
 
@@ -129,16 +132,40 @@ public sealed class KanbanService : IKanbanService
 
         if (hasChanges)
         {
+            var statusChanged = workItem.Status != targetStatus;
+
             // Done'a geçişte CompletedAtUtc atanır, Done'dan çıkışta temizlenir (Domain davranışı).
             workItem.ChangeStatus(targetStatus);
             Renumber(targetColumn);
             Renumber(sourceColumn);
+
+            // Yalnızca sütun değişikliğinde bildirim; aynı sütunda yeniden sıralama bildirim üretmez.
+            // Bildirim, taşıma ile aynı SaveChangesAsync çağrısında kaydedilir; kaydetme başarısız olursa
+            // ikisi birlikte geri alınır.
+            if (statusChanged)
+            {
+                await _notifications.AddAsync(
+                    CreateStatusChangedNotification(ownerId, workItem, sourceStatus, targetStatus),
+                    cancellationToken);
+            }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         return ServiceResult<KanbanBoardDto>.Success(BuildBoard(project, projectWorkItems));
     }
+
+    private static Notification CreateStatusChangedNotification(
+        Guid ownerId,
+        WorkItem workItem,
+        WorkItemStatus fromStatus,
+        WorkItemStatus toStatus) =>
+        new(
+            ownerId,
+            "Görev durumu değişti",
+            $"\"{workItem.Title}\" görevi {fromStatus.ToTurkish()} durumundan {toStatus.ToTurkish()} durumuna taşındı.",
+            NotificationType.StatusChanged,
+            workItem.Id);
 
     private static IEnumerable<WorkItem> OrderedColumn(IEnumerable<WorkItem> workItems, WorkItemStatus status) =>
         workItems
