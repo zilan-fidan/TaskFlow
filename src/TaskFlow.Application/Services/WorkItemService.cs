@@ -2,6 +2,7 @@ using TaskFlow.Application.Common;
 using TaskFlow.Application.DTOs.WorkItems;
 using TaskFlow.Application.Interfaces.Persistence;
 using TaskFlow.Application.Interfaces.Services;
+using TaskFlow.Application.Mappings;
 using TaskFlow.Domain.Entities;
 using TaskFlow.Domain.Enums;
 
@@ -61,7 +62,7 @@ public sealed class WorkItemService : IWorkItemService
         await _workItems.AddAsync(workItem, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ServiceResult<WorkItemDto>.Success(ToDto(workItem));
+        return ServiceResult<WorkItemDto>.Success(workItem.ToDto());
     }
 
     public async Task<ServiceResult<WorkItemDto>> GetWorkItemAsync(
@@ -79,7 +80,7 @@ public sealed class WorkItemService : IWorkItemService
 
         return workItem is null
             ? ServiceResult<WorkItemDto>.NotFound(WorkItemNotFoundMessage)
-            : ServiceResult<WorkItemDto>.Success(ToDto(workItem));
+            : ServiceResult<WorkItemDto>.Success(workItem.ToDto());
     }
 
     public async Task<ServiceResult<IReadOnlyList<WorkItemDto>>> GetProjectWorkItemsAsync(
@@ -144,7 +145,7 @@ public sealed class WorkItemService : IWorkItemService
         workItem.ChangePriority(request.Priority);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ServiceResult<WorkItemDto>.Success(ToDto(workItem));
+        return ServiceResult<WorkItemDto>.Success(workItem.ToDto());
     }
 
     public async Task<ServiceResult> DeleteWorkItemAsync(
@@ -235,19 +236,5 @@ public sealed class WorkItemService : IWorkItemService
     }
 
     private static IReadOnlyList<WorkItemDto> ToDtos(IEnumerable<WorkItem> workItems) =>
-        workItems.Select(ToDto).ToList();
-
-    private static WorkItemDto ToDto(WorkItem workItem) =>
-        new(
-            workItem.Id,
-            workItem.ProjectId,
-            workItem.Title,
-            workItem.Description,
-            workItem.Status,
-            workItem.Priority,
-            workItem.DueAtUtc,
-            workItem.Position,
-            workItem.CreatedAtUtc,
-            workItem.UpdatedAtUtc,
-            workItem.CompletedAtUtc);
+        workItems.Select(workItem => workItem.ToDto()).ToList();
 }
