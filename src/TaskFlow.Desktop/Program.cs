@@ -1,0 +1,70 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using TaskFlow.Infrastructure.AI;
+using TaskFlow.Infrastructure.DependencyInjection;
+using TaskFlow.Infrastructure.Persistence;
+// TaskFlow.Application ad alanıyla çakışmaması için WinForms Application sınıfına takma ad.
+using WinFormsApplication = System.Windows.Forms.Application;
+
+namespace TaskFlow.Desktop;
+
+internal static class Program
+{
+    private const string Caption = "TaskFlow";
+
+    [STAThread]
+    private static int Main()
+    {
+        ApplicationConfiguration.Initialize();
+
+        // Beklenmeyen hatalar gizlenmez: kullanıcıya ayrıntısız, anlaşılır bir mesajla gösterilir.
+        WinFormsApplication.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        WinFormsApplication.ThreadException += (_, _) => ShowError(
+            "Beklenmeyen bir hata oluştu. İşlem tamamlanamadı; sorun sürerse uygulamayı yeniden başlatın.");
+
+        // Konum TaskFlowDatabasePath'ten gelir: LocalApplicationData/TaskFlow/taskflow.db veya TASKFLOW_DB_PATH.
+        var pathResult = TaskFlowDatabaseInitializer.TryResolveConnectionString(out var connectionString);
+        if (!pathResult.IsSuccess || connectionString is null)
+        {
+            ShowError(pathResult.ErrorMessage!);
+            return 1;
+        }
+
+        var services = new ServiceCollection()
+            .AddTaskFlow(connectionString, GeminiOptions.FromEnvironment());
+        services.AddTransient<MainForm>();
+
+        using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+
+        DatabaseInitializationResult initResult;
+        try
+        {
+            // Mesaj döngüsü başlamadan, senkronizasyon bağlamı yokken beklemek güvenlidir.
+            initResult = TaskFlowDatabaseInitializer.InitializeAsync(serviceProvider).GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+            ShowError("Veritabanı başlatılırken beklenmeyen bir hata oluştu. Lütfen uygulamayı yeniden başlatın.");
+            return 1;
+        }
+
+        if (!initResult.IsSuccess)
+        {
+            ShowError($"{initResult.ErrorMessage}{Environment.NewLine}{Environment.NewLine}Konum: {DataSourceOf(connectionString)}");
+            return 1;
+        }
+
+        WinFormsApplication.Run(serviceProvider.GetRequiredService<MainForm>());
+        return 0;
+    }
+
+    private static string DataSourceOf(string connectionString) =>
+        new SqliteConnectionStringBuilder(connectionString).DataSource;
+
+    private static void ShowError(string message) =>
+        MessageBox.Show(message, Caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
+}
