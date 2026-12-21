@@ -21,6 +21,20 @@ public interface IWorkItemRepository
     Task<IReadOnlyList<WorkItem>> ListByOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Bitiş tarihi [<paramref name="startUtc"/>, <paramref name="endExclusiveUtc"/>) aralığında olan,
+    /// kullanıcıya ait görevleri proje adıyla birlikte tek sorguda döndürür. Bitiş tarihi olmayan görevler
+    /// dahil edilmez; tüm durumlar dahildir. Sıralama: DueAtUtc, ardından Id.
+    /// <paramref name="projectId"/> verilirse yalnızca o projenin görevleri döner (sahiplik yine uygulanır).
+    /// Salt okunurdur: sonuçlar izlenmez. Tarihler UTC olmalıdır.
+    /// </summary>
+    Task<IReadOnlyList<DueWorkItemReadModel>> ListDueBetweenAsync(
+        Guid ownerId,
+        DateTime startUtc,
+        DateTime endExclusiveUtc,
+        Guid? projectId = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Kaydı ekleme için işaretler; kalıcı hale gelmesi için IUnitOfWork gerekir.
     /// Çağıran taraf, görevin projesinin kullanıcıya ait olduğunu önceden doğrulamalıdır.
     /// </summary>

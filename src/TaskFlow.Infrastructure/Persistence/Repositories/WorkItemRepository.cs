@@ -42,6 +42,42 @@ public sealed class WorkItemRepository : IWorkItemRepository
             .ThenBy(workItem => workItem.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<DueWorkItemReadModel>> ListDueBetweenAsync(
+        Guid ownerId,
+        DateTime startUtc,
+        DateTime endExclusiveUtc,
+        Guid? projectId = null,
+        CancellationToken cancellationToken = default)
+    {
+        // Tek sorgu: görevler sahip projelerle birleştirilir, tarih aralığı ve sıralama veritabanında uygulanır.
+        var query =
+            from workItem in _context.WorkItems.AsNoTracking()
+            join project in _context.Projects.AsNoTracking() on workItem.ProjectId equals project.Id
+            where project.OwnerId == ownerId
+                && workItem.DueAtUtc != null
+                && workItem.DueAtUtc >= startUtc
+                && workItem.DueAtUtc < endExclusiveUtc
+            select new { workItem, project.Name };
+
+        if (projectId is { } filterProjectId)
+        {
+            query = query.Where(row => row.workItem.ProjectId == filterProjectId);
+        }
+
+        return await query
+            .OrderBy(row => row.workItem.DueAtUtc)
+            .ThenBy(row => row.workItem.Id)
+            .Select(row => new DueWorkItemReadModel(
+                row.workItem.Id,
+                row.workItem.ProjectId,
+                row.Name,
+                row.workItem.Title,
+                row.workItem.Status,
+                row.workItem.Priority,
+                row.workItem.DueAtUtc!.Value))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(WorkItem workItem, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(workItem);
