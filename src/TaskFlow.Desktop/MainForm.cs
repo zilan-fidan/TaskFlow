@@ -46,7 +46,7 @@ public sealed class MainForm : XtraForm
         NavigationEntry[] entries =
         [
             new("Genel Bakış", () => new DashboardView(_operations, _session)),
-            new("Projeler", null),
+            new("Projeler", () => new ProjectsView(_operations, _session)),
             new("Kanban Panosu", null),
             new("Görevler", null),
             new("Takvim", null),
