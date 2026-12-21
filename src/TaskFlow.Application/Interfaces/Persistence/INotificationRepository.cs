@@ -14,6 +14,15 @@ public interface INotificationRepository
     /// <summary>Kullanıcının bildirimlerini en yeniden eskiye sıralı döndürür.</summary>
     Task<IReadOnlyList<Notification>> ListByUserAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Kullanıcının verilen görevler için daha önce üretilmiş otomatik teslim tarihi bildirimlerinin
+    /// anahtarlarını tek sorguda döndürür (ReminderDueAtUtc dolu olanlar). Salt okunurdur.
+    /// </summary>
+    Task<IReadOnlyList<DeadlineReminderKey>> ListDeadlineReminderKeysAsync(
+        Guid userId,
+        IReadOnlyCollection<Guid> workItemIds,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Kaydı ekleme için işaretler; kalıcı hale gelmesi için IUnitOfWork gerekir.</summary>
     Task AddAsync(Notification notification, CancellationToken cancellationToken = default);
 

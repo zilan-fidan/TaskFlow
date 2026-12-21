@@ -1,8 +1,10 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using TaskFlow.Application.Exceptions;
 using TaskFlow.Application.Interfaces.Persistence;
 using TaskFlow.Domain.Entities;
+using TaskFlow.Infrastructure.Persistence.Configurations;
 
 namespace TaskFlow.Infrastructure.Persistence;
 
@@ -34,16 +36,38 @@ public sealed class EfUnitOfWork : IUnitOfWork
         {
             throw new DuplicateEmailException(exception);
         }
+        catch (DbUpdateException exception) when (IsDuplicateDeadlineReminderViolation(exception))
+        {
+            throw new DuplicateDeadlineReminderException(exception);
+        }
     }
 
+    /// <summary>Yalnızca UserAccounts.Email unique index ihlalini tanır.</summary>
+    private bool IsDuplicateEmailViolation(DbUpdateException exception) =>
+        IsUniqueViolation(
+            exception,
+            _context.Model.FindEntityType(typeof(UserAccount))?.FindProperty(nameof(UserAccount.Email)) is { } email
+                ? [email]
+                : null);
+
+    /// <summary>Yalnızca otomatik teslim tarihi bildirimlerinin birleşik unique index ihlalini tanır.</summary>
+    private bool IsDuplicateDeadlineReminderViolation(DbUpdateException exception) =>
+        IsUniqueViolation(
+            exception,
+            _context.Model.FindEntityType(typeof(Notification))?
+                .GetIndexes()
+                .SingleOrDefault(index => index.GetDatabaseName() == NotificationConfiguration.DeadlineReminderIndexName)?
+                .Properties);
+
     /// <summary>
-    /// Yalnızca UserAccounts.Email unique index ihlalini tanır. SQLite bu hatayı
-    /// "UNIQUE constraint failed: &lt;tablo&gt;.&lt;sütun&gt;" mesajıyla bildirir; tablo ve sütun
-    /// adları sabit yazılmak yerine EF modelinden okunur. Diğer tüm hatalar olduğu gibi iletilir.
+    /// SQLite unique ihlallerini "UNIQUE constraint failed: &lt;tablo&gt;.&lt;sütun&gt;, ..." mesajıyla bildirir.
+    /// Tablo ve sütun adları sabit yazılmak yerine EF modelinden okunur; yalnızca tam sütun listesi
+    /// eşleşirse ihlal tanınır. Diğer tüm hatalar olduğu gibi iletilir.
     /// </summary>
-    private bool IsDuplicateEmailViolation(DbUpdateException exception)
+    private static bool IsUniqueViolation(DbUpdateException exception, IReadOnlyList<IReadOnlyProperty>? properties)
     {
-        if (exception.InnerException is not SqliteException
+        if (properties is null || properties.Count == 0
+            || exception.InnerException is not SqliteException
             {
                 SqliteExtendedErrorCode: SqliteUniqueConstraintErrorCode
             } sqliteException)
@@ -51,17 +75,16 @@ public sealed class EfUnitOfWork : IUnitOfWork
             return false;
         }
 
-        var entityType = _context.Model.FindEntityType(typeof(UserAccount));
-        var tableName = entityType?.GetTableName();
-        var columnName = entityType?.FindProperty(nameof(UserAccount.Email))?.GetColumnName();
-
-        if (tableName is null || columnName is null)
+        var tableName = properties[0].DeclaringType.GetTableName();
+        if (tableName is null)
         {
             return false;
         }
 
-        return sqliteException.Message.Contains(
-            $"UNIQUE constraint failed: {tableName}.{columnName}",
-            StringComparison.Ordinal);
+        var columns = properties.Select(property => $"{tableName}.{property.GetColumnName()}");
+        var expected = $"UNIQUE constraint failed: {string.Join(", ", columns)}";
+
+        return sqliteException.Message.EndsWith(expected, StringComparison.Ordinal)
+            || sqliteException.Message.Contains(expected + "'", StringComparison.Ordinal);
     }
 }

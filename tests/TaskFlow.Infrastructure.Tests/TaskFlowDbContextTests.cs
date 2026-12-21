@@ -13,7 +13,7 @@ public class TaskFlowDbContextTests : SqliteDatabaseTestBase
     // 1. Migration
 
     [Fact]
-    public async Task Migrate_AppliesInitialCreateAndCreatesTables()
+    public async Task Migrate_AppliesAllMigrationsInOrderAndCreatesTables()
     {
         // Arrange
         await using var context = CreateContext();
@@ -26,7 +26,10 @@ public class TaskFlowDbContextTests : SqliteDatabaseTestBase
             "AND name IN ('UserAccounts', 'Projects', 'WorkItems', 'Notifications')");
 
         // Assert
-        Assert.Single(applied, migration => migration.EndsWith("_InitialCreate"));
+        Assert.Collection(
+            applied,
+            migration => Assert.EndsWith("_InitialCreate", migration),
+            migration => Assert.EndsWith("_AddNotificationReminderDeadline", migration));
         Assert.Empty(pending);
         Assert.Equal(4, tableCount);
     }

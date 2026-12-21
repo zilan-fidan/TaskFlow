@@ -195,4 +195,34 @@ public class EfUnitOfWorkTests : SqliteDatabaseTestBase
         var exception = await Assert.ThrowsAsync<DbUpdateException>(() => scope.UnitOfWork.SaveChangesAsync());
         Assert.IsType<SqliteException>(exception.InnerException);
     }
+
+    [Fact]
+    public async Task SaveChangesAsync_WithDuplicateDeadlineReminder_ThrowsDuplicateDeadlineReminderException()
+    {
+        // Arrange
+        var due = new DateTime(2027, 3, 10, 9, 0, 0, DateTimeKind.Utc);
+        var user = await SeedUserAsync();
+        var project = new Project(user.Id, "Proje");
+        var workItem = new WorkItem(project.Id, "Görev", dueAtUtc: due);
+        await using (var seedContext = CreateContext())
+        {
+            seedContext.AddRange(project, workItem,
+                Notification.CreateDeadlineReminder(user.Id, workItem.Id, NotificationType.DueSoon, due, "Başlık", "Mesaj"));
+            await seedContext.SaveChangesAsync();
+        }
+
+        // Act
+        DuplicateDeadlineReminderException exception;
+        await using (var scope = CreateScope())
+        {
+            await scope.Notifications.AddAsync(
+                Notification.CreateDeadlineReminder(user.Id, workItem.Id, NotificationType.DueSoon, due, "Başlık", "Mesaj"));
+            exception = await Assert.ThrowsAsync<DuplicateDeadlineReminderException>(() => scope.UnitOfWork.SaveChangesAsync());
+        }
+
+        // Assert
+        Assert.IsType<SqliteException>(Assert.IsType<DbUpdateException>(exception.InnerException).InnerException);
+        await using var verifyContext = CreateContext();
+        Assert.Equal(1, await verifyContext.Notifications.CountAsync());
+    }
 }

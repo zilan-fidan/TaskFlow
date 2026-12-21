@@ -224,4 +224,143 @@ public class NotificationTests
         Assert.True(notification.IsRead);
         Assert.InRange(notification.ReadAtUtc!.Value, before, after);
     }
+
+    // Deadline reminders
+
+    private static readonly DateTime ReminderDue = new(2027, 3, 10, 9, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Constructor_WithoutReminderDate_LeavesReminderDueAtUtcNull()
+    {
+        // Act
+        var notification = CreateNotification();
+
+        // Assert
+        Assert.Null(notification.ReminderDueAtUtc);
+    }
+
+    [Fact]
+    public void Constructor_WithReminderDateAndWorkItem_SetsReminderDueAtUtc()
+    {
+        // Act
+        var notification = new Notification(
+            ValidUserId, "Başlık", "Mesaj", NotificationType.DueSoon, ValidWorkItemId, ReminderDue);
+
+        // Assert
+        Assert.Equal(ReminderDue, notification.ReminderDueAtUtc);
+        Assert.Equal(DateTimeKind.Utc, notification.ReminderDueAtUtc!.Value.Kind);
+    }
+
+    [Fact]
+    public void Constructor_WithReminderDateButNoWorkItem_ThrowsArgumentException()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => new Notification(
+            ValidUserId, "Başlık", "Mesaj", NotificationType.DueSoon, workItemId: null, reminderDueAtUtc: ReminderDue));
+
+        // Assert
+        Assert.Equal("workItemId", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(DateTimeKind.Local)]
+    [InlineData(DateTimeKind.Unspecified)]
+    public void Constructor_WithNonUtcReminderDate_ThrowsArgumentException(DateTimeKind kind)
+    {
+        // Arrange
+        var reminderDue = DateTime.SpecifyKind(ReminderDue, kind);
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => new Notification(
+            ValidUserId, "Başlık", "Mesaj", NotificationType.DueSoon, ValidWorkItemId, reminderDue));
+
+        // Assert
+        Assert.Equal("reminderDueAtUtc", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(NotificationType.DueSoon)]
+    [InlineData(NotificationType.Overdue)]
+    public void CreateDeadlineReminder_WithValidArguments_CreatesUnreadReminder(NotificationType type)
+    {
+        // Act
+        var notification = Notification.CreateDeadlineReminder(
+            ValidUserId, ValidWorkItemId, type, ReminderDue, "  Başlık ", " Mesaj ");
+
+        // Assert
+        Assert.Equal(ValidUserId, notification.UserId);
+        Assert.Equal(ValidWorkItemId, notification.WorkItemId);
+        Assert.Equal(type, notification.Type);
+        Assert.Equal(ReminderDue, notification.ReminderDueAtUtc);
+        Assert.Equal("Başlık", notification.Title);
+        Assert.Equal("Mesaj", notification.Message);
+        Assert.False(notification.IsRead);
+    }
+
+    [Theory]
+    [InlineData(NotificationType.StatusChanged)]
+    [InlineData((NotificationType)99)]
+    public void CreateDeadlineReminder_WithNonDeadlineType_ThrowsArgumentOutOfRangeException(NotificationType type)
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => Notification.CreateDeadlineReminder(
+            ValidUserId, ValidWorkItemId, type, ReminderDue, "Başlık", "Mesaj"));
+
+        // Assert
+        Assert.Equal("type", exception.ParamName);
+    }
+
+    [Fact]
+    public void CreateDeadlineReminder_WithEmptyWorkItemId_ThrowsArgumentException()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => Notification.CreateDeadlineReminder(
+            ValidUserId, Guid.Empty, NotificationType.Overdue, ReminderDue, "Başlık", "Mesaj"));
+
+        // Assert
+        Assert.Equal("workItemId", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(DateTimeKind.Local)]
+    [InlineData(DateTimeKind.Unspecified)]
+    public void CreateDeadlineReminder_WithNonUtcDueDate_ThrowsArgumentException(DateTimeKind kind)
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => Notification.CreateDeadlineReminder(
+            ValidUserId, ValidWorkItemId, NotificationType.Overdue, DateTime.SpecifyKind(ReminderDue, kind), "Başlık", "Mesaj"));
+
+        // Assert
+        Assert.Equal("dueAtUtc", exception.ParamName);
+    }
+
+    [Fact]
+    public void CreateDeadlineReminder_WithEmptyUserOrText_UsesExistingValidation()
+    {
+        // Act & Assert
+        Assert.Equal("userId", Assert.Throws<ArgumentException>(() => Notification.CreateDeadlineReminder(
+            Guid.Empty, ValidWorkItemId, NotificationType.DueSoon, ReminderDue, "Başlık", "Mesaj")).ParamName);
+        Assert.Equal("title", Assert.Throws<ArgumentException>(() => Notification.CreateDeadlineReminder(
+            ValidUserId, ValidWorkItemId, NotificationType.DueSoon, ReminderDue, " ", "Mesaj")).ParamName);
+        Assert.Equal("message", Assert.Throws<ArgumentException>(() => Notification.CreateDeadlineReminder(
+            ValidUserId, ValidWorkItemId, NotificationType.DueSoon, ReminderDue, "Başlık", "")).ParamName);
+    }
+
+    [Fact]
+    public void DeadlineReminder_ReadStateBehavesLikeOtherNotifications()
+    {
+        // Arrange
+        var notification = Notification.CreateDeadlineReminder(
+            ValidUserId, ValidWorkItemId, NotificationType.DueSoon, ReminderDue, "Başlık", "Mesaj");
+
+        // Act
+        notification.MarkAsRead();
+        var firstReadAt = notification.ReadAtUtc;
+        notification.MarkAsRead();
+
+        // Assert
+        Assert.True(notification.IsRead);
+        Assert.Equal(firstReadAt, notification.ReadAtUtc);
+        Assert.Equal(ReminderDue, notification.ReminderDueAtUtc);
+    }
 }

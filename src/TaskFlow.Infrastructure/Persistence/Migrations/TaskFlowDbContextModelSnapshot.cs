@@ -32,6 +32,9 @@ namespace TaskFlow.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ReadAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("ReminderDueAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -50,6 +53,11 @@ namespace TaskFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("WorkItemId");
+
+                    b.HasIndex("UserId", "WorkItemId", "Type", "ReminderDueAtUtc")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Notifications_DeadlineReminder")
+                        .HasFilter("\"WorkItemId\" IS NOT NULL AND \"ReminderDueAtUtc\" IS NOT NULL");
 
                     b.ToTable("Notifications", (string)null);
                 });

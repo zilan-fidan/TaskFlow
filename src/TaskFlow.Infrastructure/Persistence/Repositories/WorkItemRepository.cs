@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Application.Interfaces.Persistence;
 using TaskFlow.Domain.Entities;
+using TaskFlow.Domain.Enums;
 
 namespace TaskFlow.Infrastructure.Persistence.Repositories;
 
@@ -77,6 +78,28 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 row.workItem.DueAtUtc!.Value))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<DueWorkItemReadModel>> ListOpenDueOnOrBeforeAsync(
+        Guid ownerId,
+        DateTime dueOnOrBeforeUtc,
+        CancellationToken cancellationToken = default) =>
+        await (
+            from workItem in _context.WorkItems.AsNoTracking()
+            join project in _context.Projects.AsNoTracking() on workItem.ProjectId equals project.Id
+            where project.OwnerId == ownerId
+                && workItem.Status != WorkItemStatus.Done
+                && workItem.DueAtUtc != null
+                && workItem.DueAtUtc <= dueOnOrBeforeUtc
+            orderby workItem.DueAtUtc, workItem.Id
+            select new DueWorkItemReadModel(
+                workItem.Id,
+                workItem.ProjectId,
+                project.Name,
+                workItem.Title,
+                workItem.Status,
+                workItem.Priority,
+                workItem.DueAtUtc!.Value))
+            .ToListAsync(cancellationToken);
 
     public async Task AddAsync(WorkItem workItem, CancellationToken cancellationToken = default)
     {

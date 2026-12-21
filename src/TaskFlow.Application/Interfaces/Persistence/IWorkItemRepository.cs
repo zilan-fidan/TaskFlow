@@ -35,6 +35,16 @@ public interface IWorkItemRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Kullanıcının Done olmayan ve teslim tarihi <paramref name="dueOnOrBeforeUtc"/> veya öncesinde olan
+    /// görevlerini proje adıyla birlikte tek sorguda döndürür. Sıralama: DueAtUtc, ardından Id.
+    /// Salt okunurdur: sonuçlar izlenmez. Tarih UTC olmalıdır.
+    /// </summary>
+    Task<IReadOnlyList<DueWorkItemReadModel>> ListOpenDueOnOrBeforeAsync(
+        Guid ownerId,
+        DateTime dueOnOrBeforeUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Kaydı ekleme için işaretler; kalıcı hale gelmesi için IUnitOfWork gerekir.
     /// Çağıran taraf, görevin projesinin kullanıcıya ait olduğunu önceden doğrulamalıdır.
     /// </summary>
