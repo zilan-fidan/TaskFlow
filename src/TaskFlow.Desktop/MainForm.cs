@@ -56,7 +56,7 @@ public sealed class MainForm : XtraForm
             new("Görevler", () => new WorkItemsView(_operations, _session)),
             new("Takvim", () => new CalendarView(_operations, _session)),
             new("Bildirimler", () => new NotificationsView(_operations, _session, _notifications)),
-            new("AI Asistanı", null)
+            new("AI Asistanı", () => new AiAssistantView(_operations, _session))
         ];
         _notificationsEntry = entries.Single(entry => entry.Text == "Bildirimler");
         _navigation = CreateNavigation(entries);
