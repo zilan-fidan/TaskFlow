@@ -1,0 +1,24 @@
+using TaskFlow.Domain.Entities;
+
+namespace TaskFlow.Application.Interfaces.Persistence;
+
+/// <summary>
+/// Bildirim erişim sözleşmesi. Tüm sorgular <c>UserId</c> ile sahiplik kontrolü içerir;
+/// başka kullanıcıya ait bildirimler null veya boş liste olarak döner.
+/// Döndürülen entity'ler izlenir; değişiklikler <see cref="IUnitOfWork.SaveChangesAsync"/> ile kaydedilir.
+/// </summary>
+public interface INotificationRepository
+{
+    Task<Notification?> GetByIdAsync(Guid userId, Guid notificationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Kullanıcının bildirimlerini en yeniden eskiye sıralı döndürür.</summary>
+    Task<IReadOnlyList<Notification>> ListByUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Kaydı ekleme için işaretler; kalıcı hale gelmesi için IUnitOfWork gerekir.</summary>
+    Task AddAsync(Notification notification, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Silme için işaretler. Bildirim, sahiplik kontrollü <see cref="GetByIdAsync"/> ile alınmış olmalıdır.
+    /// </summary>
+    void Remove(Notification notification);
+}
