@@ -180,4 +180,122 @@ public class ProjectTests
         // Assert
         Assert.Equal(updatedAt, project.UpdatedAtUtc);
     }
+
+    // Length limits
+
+    [Fact]
+    public void Constructor_WithMaximumLengthNameAndDescription_Succeeds()
+    {
+        // Arrange
+        var name = new string('a', Project.MaxNameLength);
+        var description = new string('b', Project.MaxDescriptionLength);
+
+        // Act
+        var project = new Project(OwnerId, name, description);
+
+        // Assert
+        Assert.Equal(100, Project.MaxNameLength);
+        Assert.Equal(2000, Project.MaxDescriptionLength);
+        Assert.Equal(name, project.Name);
+        Assert.Equal(description, project.Description);
+    }
+
+    [Fact]
+    public void Constructor_WithTooLongName_ThrowsArgumentException()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(
+            () => new Project(OwnerId, new string('a', Project.MaxNameLength + 1)));
+
+        // Assert
+        Assert.Equal("name", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_WithTooLongDescription_ThrowsArgumentException()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(
+            () => new Project(OwnerId, "TaskFlow", new string('b', Project.MaxDescriptionLength + 1)));
+
+        // Assert
+        Assert.Equal("description", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_MeasuresLengthAfterTrimming()
+    {
+        // Arrange
+        var name = "   " + new string('a', Project.MaxNameLength) + "   ";
+        var description = "  " + new string('b', Project.MaxDescriptionLength) + "  ";
+
+        // Act
+        var project = new Project(OwnerId, name, description);
+
+        // Assert
+        Assert.Equal(Project.MaxNameLength, project.Name.Length);
+        Assert.Equal(Project.MaxDescriptionLength, project.Description!.Length);
+    }
+
+    [Fact]
+    public void Update_WithTooLongName_ThrowsAndKeepsAllValues()
+    {
+        // Arrange
+        var project = new Project(OwnerId, "TaskFlow", "Açıklama");
+        var updatedAt = project.UpdatedAtUtc;
+
+        // Act
+        Assert.Throws<ArgumentException>(
+            () => project.Update(new string('a', Project.MaxNameLength + 1), "Yeni açıklama"));
+
+        // Assert
+        Assert.Equal("TaskFlow", project.Name);
+        Assert.Equal("Açıklama", project.Description);
+        Assert.Equal(updatedAt, project.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void Update_WithValidNameButTooLongDescription_ThrowsAndKeepsAllValues()
+    {
+        // Arrange
+        var project = new Project(OwnerId, "TaskFlow", "Açıklama");
+        var updatedAt = project.UpdatedAtUtc;
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(
+            () => project.Update("Yeni ad", new string('b', Project.MaxDescriptionLength + 1)));
+
+        // Assert
+        Assert.Equal("description", exception.ParamName);
+        Assert.Equal("TaskFlow", project.Name);
+        Assert.Equal("Açıklama", project.Description);
+        Assert.Equal(updatedAt, project.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void Rename_WithTooLongName_ThrowsAndKeepsName()
+    {
+        // Arrange
+        var project = new Project(OwnerId, "TaskFlow");
+
+        // Act
+        Assert.Throws<ArgumentException>(() => project.Rename(new string('a', Project.MaxNameLength + 1)));
+
+        // Assert
+        Assert.Equal("TaskFlow", project.Name);
+    }
+
+    [Fact]
+    public void ChangeDescription_WithTooLongDescription_ThrowsAndKeepsDescription()
+    {
+        // Arrange
+        var project = new Project(OwnerId, "TaskFlow", "Açıklama");
+
+        // Act
+        Assert.Throws<ArgumentException>(
+            () => project.ChangeDescription(new string('b', Project.MaxDescriptionLength + 1)));
+
+        // Assert
+        Assert.Equal("Açıklama", project.Description);
+    }
 }

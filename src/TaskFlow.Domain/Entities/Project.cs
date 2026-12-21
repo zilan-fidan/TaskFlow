@@ -2,6 +2,12 @@ namespace TaskFlow.Domain.Entities;
 
 public class Project
 {
+    /// <summary>Kırpılmış proje adının en fazla uzunluğu (UTF-16 karakter).</summary>
+    public const int MaxNameLength = 100;
+
+    /// <summary>Kırpılmış proje açıklamasının en fazla uzunluğu (UTF-16 karakter).</summary>
+    public const int MaxDescriptionLength = 2000;
+
     public Guid Id { get; private set; }
     public Guid OwnerId { get; private set; }
     public string Name { get; private set; } = string.Empty;
@@ -57,9 +63,30 @@ public class Project
             throw new ArgumentException("Proje adı boş olamaz.", nameof(name));
         }
 
-        return name.Trim();
+        var normalizedName = name.Trim();
+        if (normalizedName.Length > MaxNameLength)
+        {
+            throw new ArgumentException($"Proje adı en fazla {MaxNameLength} karakter olabilir.", nameof(name));
+        }
+
+        return normalizedName;
     }
 
-    private static string? NormalizeDescription(string? description) =>
-        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    private static string? NormalizeDescription(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return null;
+        }
+
+        var normalizedDescription = description.Trim();
+        if (normalizedDescription.Length > MaxDescriptionLength)
+        {
+            throw new ArgumentException(
+                $"Proje açıklaması en fazla {MaxDescriptionLength} karakter olabilir.",
+                nameof(description));
+        }
+
+        return normalizedDescription;
+    }
 }
