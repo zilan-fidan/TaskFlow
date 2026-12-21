@@ -480,3 +480,13 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# TaskFlow: local SQLite databases and their temporary files
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# TaskFlow: local environment files (keep the shared example)
+.env.*
+!.env.example
