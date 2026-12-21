@@ -4,6 +4,12 @@ namespace TaskFlow.Domain.Entities;
 
 public class WorkItem
 {
+    /// <summary>Kırpılmış görev başlığının en fazla uzunluğu (UTF-16 karakter).</summary>
+    public const int MaxTitleLength = 150;
+
+    /// <summary>Kırpılmış görev açıklamasının en fazla uzunluğu (UTF-16 karakter).</summary>
+    public const int MaxDescriptionLength = 4000;
+
     public Guid Id { get; private set; }
     public Guid ProjectId { get; private set; }
     public string Title { get; private set; } = string.Empty;
@@ -123,11 +129,32 @@ public class WorkItem
             throw new ArgumentException("Görev başlığı boş olamaz.", nameof(title));
         }
 
-        return title.Trim();
+        var normalizedTitle = title.Trim();
+        if (normalizedTitle.Length > MaxTitleLength)
+        {
+            throw new ArgumentException($"Görev başlığı en fazla {MaxTitleLength} karakter olabilir.", nameof(title));
+        }
+
+        return normalizedTitle;
     }
 
-    private static string? NormalizeDescription(string? description) =>
-        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    private static string? NormalizeDescription(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return null;
+        }
+
+        var normalizedDescription = description.Trim();
+        if (normalizedDescription.Length > MaxDescriptionLength)
+        {
+            throw new ArgumentException(
+                $"Görev açıklaması en fazla {MaxDescriptionLength} karakter olabilir.",
+                nameof(description));
+        }
+
+        return normalizedDescription;
+    }
 
     private static int EnsureValidPosition(int position)
     {

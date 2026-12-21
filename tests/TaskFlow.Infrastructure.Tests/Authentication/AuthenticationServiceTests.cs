@@ -8,6 +8,7 @@ using TaskFlow.Application.Services;
 using TaskFlow.Domain.Entities;
 using TaskFlow.Infrastructure.Persistence;
 using TaskFlow.Infrastructure.Persistence.Repositories;
+using TaskFlow.Infrastructure.Tests.TestDoubles;
 using TaskFlow.Infrastructure.Security;
 
 namespace TaskFlow.Infrastructure.Tests.Authentication;
@@ -18,19 +19,6 @@ public class AuthenticationServiceTests : SqliteDatabaseTestBase
     private const string ValidEmail = "ayse@example.com";
 
     private readonly IdentityPasswordHasherService _hasher = new();
-
-    /// <summary>EfUnitOfWork'ü sarar; SaveChangesAsync çağrı sayısını sayar veya hata fırlatır.</summary>
-    private sealed class TrackingUnitOfWork(IUnitOfWork inner) : IUnitOfWork
-    {
-        public int SaveCount { get; private set; }
-        public Exception? FailWith { get; init; }
-
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        {
-            SaveCount++;
-            return FailWith is null ? inner.SaveChangesAsync(cancellationToken) : throw FailWith;
-        }
-    }
 
     private sealed class ServiceScope : IAsyncDisposable
     {

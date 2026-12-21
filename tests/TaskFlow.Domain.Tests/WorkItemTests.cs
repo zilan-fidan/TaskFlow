@@ -459,4 +459,104 @@ public class WorkItemTests
         // Assert
         Assert.Equal(updatedAt, item.UpdatedAtUtc);
     }
+
+    // Text length limits
+
+    [Fact]
+    public void Constructor_WithMaximumLengthTitleAndDescription_Succeeds()
+    {
+        // Arrange
+        var title = new string('a', WorkItem.MaxTitleLength);
+        var description = new string('b', WorkItem.MaxDescriptionLength);
+
+        // Act
+        var item = new WorkItem(ValidProjectId, title, description);
+
+        // Assert
+        Assert.Equal(150, WorkItem.MaxTitleLength);
+        Assert.Equal(4000, WorkItem.MaxDescriptionLength);
+        Assert.Equal(title, item.Title);
+        Assert.Equal(description, item.Description);
+    }
+
+    [Fact]
+    public void Constructor_WithTooLongTitle_ThrowsArgumentException()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(
+            () => new WorkItem(ValidProjectId, new string('a', WorkItem.MaxTitleLength + 1)));
+
+        // Assert
+        Assert.Equal("title", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_WithTooLongDescription_ThrowsArgumentException()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(
+            () => new WorkItem(ValidProjectId, "Görev", new string('b', WorkItem.MaxDescriptionLength + 1)));
+
+        // Assert
+        Assert.Equal("description", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_MeasuresTextLengthAfterTrimming()
+    {
+        // Arrange
+        var title = "  " + new string('a', WorkItem.MaxTitleLength) + "  ";
+        var description = "   " + new string('b', WorkItem.MaxDescriptionLength) + "   ";
+
+        // Act
+        var item = new WorkItem(ValidProjectId, title, description);
+
+        // Assert
+        Assert.Equal(WorkItem.MaxTitleLength, item.Title.Length);
+        Assert.Equal(WorkItem.MaxDescriptionLength, item.Description!.Length);
+    }
+
+    [Fact]
+    public void UpdateDetails_WithTooLongTitle_ThrowsAndKeepsAllValues()
+    {
+        // Arrange
+        var dueAtUtc = new DateTime(2027, 1, 15, 9, 0, 0, DateTimeKind.Utc);
+        var item = CreateWorkItem(dueAtUtc: dueAtUtc);
+        var updatedAt = item.UpdatedAtUtc;
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => item.UpdateDetails(
+            new string('a', WorkItem.MaxTitleLength + 1),
+            "Yeni açıklama",
+            dueAtUtc.AddDays(1)));
+
+        // Assert
+        Assert.Equal("title", exception.ParamName);
+        Assert.Equal("Görev", item.Title);
+        Assert.Equal("Açıklama", item.Description);
+        Assert.Equal(dueAtUtc, item.DueAtUtc);
+        Assert.Equal(updatedAt, item.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void UpdateDetails_WithValidTitleButTooLongDescription_ThrowsAndKeepsAllValues()
+    {
+        // Arrange
+        var dueAtUtc = new DateTime(2027, 1, 15, 9, 0, 0, DateTimeKind.Utc);
+        var item = CreateWorkItem(dueAtUtc: dueAtUtc);
+        var updatedAt = item.UpdatedAtUtc;
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => item.UpdateDetails(
+            "Yeni başlık",
+            new string('b', WorkItem.MaxDescriptionLength + 1),
+            null));
+
+        // Assert
+        Assert.Equal("description", exception.ParamName);
+        Assert.Equal("Görev", item.Title);
+        Assert.Equal("Açıklama", item.Description);
+        Assert.Equal(dueAtUtc, item.DueAtUtc);
+        Assert.Equal(updatedAt, item.UpdatedAtUtc);
+    }
 }
