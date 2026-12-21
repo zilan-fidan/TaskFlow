@@ -1,5 +1,7 @@
 using DevExpress.LookAndFeel;
 using DevExpress.Skins;
+using DevExpress.XtraEditors;
+using TaskFlow.Desktop.Ui;
 
 namespace TaskFlow.Desktop;
 
@@ -12,6 +14,8 @@ internal static class DesktopTheme
 {
     public static void Apply()
     {
+        // Okunabilir varsayılan yazı tipi; punto cinsinden olduğu için DPI ile ölçeklenir.
+        WindowsFormsSettings.DefaultFont = new Font(UiPalette.FontFamily, 10f);
         SkinManager.EnableFormSkins();
         UserLookAndFeel.Default.SetSkinStyle(SkinSvgPalette.WXI.Clearness);
     }

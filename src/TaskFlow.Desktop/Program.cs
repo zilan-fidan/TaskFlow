@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using TaskFlow.Desktop.Forms;
+using TaskFlow.Desktop.Session;
 using TaskFlow.Infrastructure.AI;
 using TaskFlow.Infrastructure.DependencyInjection;
 using TaskFlow.Infrastructure.Persistence;
@@ -33,6 +35,8 @@ internal static class Program
 
         var services = new ServiceCollection()
             .AddTaskFlow(connectionString, GeminiOptions.FromEnvironment());
+        services.AddSingleton<CurrentUserSession>();
+        services.AddTransient<LoginForm>();
         services.AddTransient<MainForm>();
 
         using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
@@ -59,8 +63,26 @@ internal static class Program
             return 1;
         }
 
-        WinFormsApplication.Run(serviceProvider.GetRequiredService<MainForm>());
-        return 0;
+        // Oturum yalnızca bellekte tutulur ve uygulama nasıl kapanırsa kapansın temizlenir.
+        var session = serviceProvider.GetRequiredService<CurrentUserSession>();
+        try
+        {
+            using (var loginForm = serviceProvider.GetRequiredService<LoginForm>())
+            {
+                // Giriş ekranı kapatılırsa veya oturum açılmadıysa uygulama sonlanır; MainForm hiç oluşturulmaz.
+                if (loginForm.ShowDialog() != DialogResult.OK || !session.IsAuthenticated)
+                {
+                    return 0;
+                }
+            }
+
+            WinFormsApplication.Run(serviceProvider.GetRequiredService<MainForm>());
+            return 0;
+        }
+        finally
+        {
+            session.SignOut();
+        }
     }
 
     private static string DataSourceOf(string connectionString) =>
