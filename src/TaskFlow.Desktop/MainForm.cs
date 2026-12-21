@@ -1,12 +1,13 @@
+using DevExpress.XtraEditors;
 using TaskFlow.Infrastructure.DependencyInjection;
 
 namespace TaskFlow.Desktop;
 
 /// <summary>
-/// Geçici ana form. Kalıcı DbContext veya servis tutmaz; her kullanıcı işlemi
+/// Geçici ana form (DevExpress XtraForm; tema <see cref="DesktopTheme"/> ile uygulanır). Kalıcı DbContext veya servis tutmaz; her kullanıcı işlemi
 /// <see cref="ScopedOperationRunner"/> ile kendi DI scope'unda çalıştırılacaktır.
 /// </summary>
-public sealed class MainForm : Form
+public sealed class MainForm : XtraForm
 {
     public MainForm(ScopedOperationRunner operations)
     {

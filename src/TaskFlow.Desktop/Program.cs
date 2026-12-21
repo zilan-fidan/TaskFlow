@@ -16,6 +16,7 @@ internal static class Program
     private static int Main()
     {
         ApplicationConfiguration.Initialize();
+        DesktopTheme.Apply();
 
         // Beklenmeyen hatalar gizlenmez: kullanıcıya ayrıntısız, anlaşılır bir mesajla gösterilir.
         WinFormsApplication.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

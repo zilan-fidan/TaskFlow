@@ -490,3 +490,6 @@ $RECYCLE.BIN/
 # TaskFlow: local environment files (keep the shared example)
 .env.*
 !.env.example
+
+# DevExpress lisans anahtarı (asla repoya eklenmez)
+DevExpress_License.txt
