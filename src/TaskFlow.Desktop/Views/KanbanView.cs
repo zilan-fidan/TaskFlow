@@ -54,6 +54,7 @@ public sealed class KanbanView : XtraUserControl
 
     private readonly ScopedOperationRunner _operations;
     private readonly CurrentUserSession _session;
+    private readonly NotificationCenter? _notifications;
     private readonly CancellationTokenSource _lifetime = new();
 
     private readonly ComboBoxEdit _projectSelector;
@@ -77,10 +78,12 @@ public sealed class KanbanView : XtraUserControl
     private bool _suppressProjectChange;
     private IOverlaySplashScreenHandle? _overlay;
 
-    public KanbanView(ScopedOperationRunner operations, CurrentUserSession session)
+    /// <param name="notifications">Durum değişikliğiyle oluşan bildirimlerin sayaca yansıması için (isteğe bağlı).</param>
+    public KanbanView(ScopedOperationRunner operations, CurrentUserSession session, NotificationCenter? notifications = null)
     {
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _notifications = notifications;
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -463,6 +466,7 @@ public sealed class KanbanView : XtraUserControl
         HideBanner();
         var ownerId = _session.RequireUser().Id;
         var request = new MoveWorkItemRequest { TargetStatus = targetStatus, TargetPosition = targetPosition };
+        var sourceStatus = _rows.FirstOrDefault(row => row.Id == workItemId)?.Status;
 
         ServiceResult<KanbanBoardDto>? result = null;
         try
@@ -484,7 +488,19 @@ public sealed class KanbanView : XtraUserControl
         if (result is { IsSuccess: true, Value: not null })
         {
             Bind(result.Value, workItemId);
+            if (sourceStatus != targetStatus)
+            {
+                // KanbanService durum değişikliği bildirimini oluşturdu; sayaç ve açık bildirim ekranı güncellenir.
+                _notifications?.NotifyNotificationsChanged();
+            }
+
             return;
+        }
+
+        // Sonuç bilinmiyorsa (istisna) taşıma kaydedilmiş olabilir; sayaç yeniden sorgulanır.
+        if (result is null)
+        {
+            _notifications?.RequestUnreadCountRefresh();
         }
 
         var reloaded = await LoadBoardAsync(board.ProjectId, workItemId, token);

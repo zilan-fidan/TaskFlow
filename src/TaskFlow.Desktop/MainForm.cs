@@ -19,6 +19,8 @@ public sealed class MainForm : XtraForm
     private readonly Panel _contentHost;
     private readonly LabelControl _pageTitle;
     private readonly AccordionControl _navigation;
+    private readonly NotificationCenter _notifications;
+    private readonly NavigationEntry _notificationsEntry;
     private NavigationEntry? _currentEntry;
     private Control? _currentView;
 
@@ -27,6 +29,9 @@ public sealed class MainForm : XtraForm
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         var user = session.RequireUser();
+
+        // Oturum ömrüne bağlı hatırlatma zamanlayıcısı ve okunmamış sayacı; form kapanınca durdurulur.
+        _notifications = new NotificationCenter(_operations, _session);
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -47,13 +52,15 @@ public sealed class MainForm : XtraForm
         [
             new("Genel Bakış", () => new DashboardView(_operations, _session)),
             new("Projeler", () => new ProjectsView(_operations, _session)),
-            new("Kanban Panosu", () => new KanbanView(_operations, _session)),
+            new("Kanban Panosu", () => new KanbanView(_operations, _session, _notifications)),
             new("Görevler", () => new WorkItemsView(_operations, _session)),
             new("Takvim", () => new CalendarView(_operations, _session)),
-            new("Bildirimler", null),
+            new("Bildirimler", () => new NotificationsView(_operations, _session, _notifications)),
             new("AI Asistanı", null)
         ];
+        _notificationsEntry = entries.Single(entry => entry.Text == "Bildirimler");
         _navigation = CreateNavigation(entries);
+        _notifications.UnreadCountChanged += OnUnreadCountChanged;
 
         // Dock sırası: son eklenen önce yerleşir. Menü tam yükseklikte solda, başlık içeriğin üstünde.
         Controls.Add(_contentHost);
@@ -209,6 +216,56 @@ public sealed class MainForm : XtraForm
 
         // Önceki ekranı kaldırmak, bekleyen işlemlerini iptal eder.
         previous?.Dispose();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+
+        // İlk hatırlatma kontrolü giriş sonrası hemen, sonra 60 saniyede bir arka planda yapılır.
+        _notifications.Start();
+    }
+
+    /// <summary>Menüde okunmamış bildirim sayısını gösterir (ör. "Bildirimler (3)"; 99'dan fazlası "99+").</summary>
+    private void OnUnreadCountChanged(object? sender, EventArgs e)
+    {
+        if (IsDisposed || _navigation.Elements.FirstOrDefault(element => ReferenceEquals(element.Tag, _notificationsEntry)) is not { } element)
+        {
+            return;
+        }
+
+        var count = _notifications.UnreadCount ?? 0;
+        element.Text = count switch
+        {
+            <= 0 => _notificationsEntry.Text,
+            > 99 => $"{_notificationsEntry.Text} (99+)",
+            _ => $"{_notificationsEntry.Text} ({count})"
+        };
+        element.Hint = count > 0 ? $"{count} okunmamış bildirim" : "Okunmamış bildirim yok";
+    }
+
+    /// <summary>
+    /// Çıkış yapıldığında veya uygulama kapanırken zamanlayıcı durdurulur ve bekleyen işlemler iptal edilir;
+    /// dönen eski oturum sonuçları yeni oturumu etkilemez.
+    /// </summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (!e.Cancel)
+        {
+            _notifications.UnreadCountChanged -= OnUnreadCountChanged;
+            _notifications.Dispose();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _notifications.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     private void SignOut()
