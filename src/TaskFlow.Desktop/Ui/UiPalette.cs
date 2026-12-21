@@ -24,6 +24,9 @@ internal static class UiPalette
     public static readonly Color Border = Color.FromArgb(0xE2, 0xE7, 0xEF);
     public static readonly Color ErrorBackground = Color.FromArgb(0xFD, 0xEC, 0xEA);
     public static readonly Color InfoBackground = Color.FromArgb(0xEA, 0xF1, 0xFE);
+    public static readonly Color SuccessBackground = Color.FromArgb(0xE6, 0xF4, 0xEC);
+    public static readonly Color WarningBackground = Color.FromArgb(0xFD, 0xF0, 0xE1);
+    public static readonly Color NeutralBackground = Color.FromArgb(0xEC, 0xEF, 0xF4);
 
     public const string FontFamily = "Segoe UI";
 
@@ -38,5 +41,6 @@ internal static class UiPalette
     public static readonly Font StatValue = new(FontFamily, 22f, FontStyle.Bold);
     public static readonly Font Brand = new(FontFamily, 17f, FontStyle.Bold);
     public static readonly Font Navigation = new(FontFamily, 10.5f);
+    public static readonly Font Badge = new(FontFamily, 9f, FontStyle.Bold);
     public static readonly Font Link = new(FontFamily, 10f, FontStyle.Bold | FontStyle.Underline);
 }
