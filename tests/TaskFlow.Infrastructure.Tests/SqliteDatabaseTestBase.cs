@@ -47,6 +47,11 @@ public abstract class SqliteDatabaseTestBase : IAsyncLifetime
     /// </summary>
     protected TaskFlowDbContext CreateContext() => new(_options);
 
+    /// <summary>
+    /// Ortak context paylaşan repository'ler ve Unit of Work içeren yeni bir kapsam oluşturur.
+    /// </summary>
+    protected Repositories.RepositoryScope CreateScope() => new(CreateContext());
+
     protected async Task<long> ExecuteScalarAsync(string sql)
     {
         await using var command = Connection.CreateCommand();
