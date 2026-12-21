@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <PackageReference Include="DevExpress.Win" Version="26.2.3" />
+    <PackageReference Include="DevExpress.Win.Scheduler" Version="26.2.3" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
   </ItemGroup>
 

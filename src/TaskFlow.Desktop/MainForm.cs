@@ -49,7 +49,7 @@ public sealed class MainForm : XtraForm
             new("Projeler", () => new ProjectsView(_operations, _session)),
             new("Kanban Panosu", () => new KanbanView(_operations, _session)),
             new("Görevler", () => new WorkItemsView(_operations, _session)),
-            new("Takvim", null),
+            new("Takvim", () => new CalendarView(_operations, _session)),
             new("Bildirimler", null),
             new("AI Asistanı", null)
         ];

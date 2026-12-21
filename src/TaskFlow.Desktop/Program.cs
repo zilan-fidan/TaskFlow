@@ -18,6 +18,13 @@ internal static class Program
     private static int Main()
     {
         ApplicationConfiguration.Initialize();
+
+        // Arayüz yalnızca Türkçedir: tarih, gün/ay adları (ör. takvim) ve sayı biçimleri tr-TR ile gösterilir.
+        // Yalnızca biçimlendirme kültürü ayarlanır; kalıcı veriler kültürden bağımsız (Invariant/UTC) işlenir.
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+        System.Globalization.CultureInfo.CurrentCulture = culture;
+
         DesktopTheme.Apply();
 
         // Beklenmeyen hatalar gizlenmez: kullanıcıya ayrıntısız, anlaşılır bir mesajla gösterilir.
