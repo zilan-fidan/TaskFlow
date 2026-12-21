@@ -3,6 +3,7 @@ namespace TaskFlow.Domain.Entities;
 public class Project
 {
     public Guid Id { get; private set; }
+    public Guid OwnerId { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public string? Description { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
@@ -13,9 +14,15 @@ public class Project
     {
     }
 
-    public Project(string name, string? description = null)
+    public Project(Guid ownerId, string name, string? description = null)
     {
+        if (ownerId == Guid.Empty)
+        {
+            throw new ArgumentException("Proje sahibi kimliği boş olamaz.", nameof(ownerId));
+        }
+
         Id = Guid.CreateVersion7();
+        OwnerId = ownerId;
         Name = NormalizeName(name);
         Description = NormalizeDescription(description);
         CreatedAtUtc = DateTime.UtcNow;
