@@ -166,11 +166,11 @@ public class DeadlineReminderServiceTests : SqliteDatabaseTestBase
         Assert.Equal(DateTimeKind.Utc, soon.ReminderDueAtUtc!.Value.Kind);
         Assert.False(soon.IsRead);
         Assert.Equal("Görevin teslim tarihi yaklaşıyor", soon.Title);
-        Assert.Equal("\"Sunum\" görevinin (Pazarlama) teslim tarihi 10.03.2027 15:00 UTC.", soon.Message);
+        Assert.Equal("\"Sunum\" görevinin (Pazarlama) teslim tarihi yaklaşıyor.", soon.Message);
 
         var late = notifications[overdue.Id];
         Assert.Equal("Görevin teslim tarihi geçti", late.Title);
-        Assert.Equal("\"Rapor\" görevinin (Pazarlama) teslim tarihi 08.03.2027 12:00 UTC idi.", late.Message);
+        Assert.Equal("\"Rapor\" görevinin (Pazarlama) teslim tarihi geçti.", late.Message);
     }
 
     [Fact]

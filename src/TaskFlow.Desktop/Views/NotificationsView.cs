@@ -512,8 +512,9 @@ public sealed class NotificationsView : XtraUserControl
         view.RowHeight = 36;
 
         AddColumn(view, nameof(NotificationRow.Title), "Başlık", 200);
-        AddColumn(view, nameof(NotificationRow.Message), "Mesaj", 380);
+        AddColumn(view, nameof(NotificationRow.Message), "Mesaj", 340);
         var type = AddColumn(view, nameof(NotificationRow.TypeText), "Tür", 170);
+        AddColumn(view, nameof(NotificationRow.DueAt), "Teslim tarihi", 130);
         AddColumn(view, nameof(NotificationRow.CreatedAt), "Oluşturulma", 130);
         var read = AddColumn(view, nameof(NotificationRow.ReadText), "Durum", 100);
 

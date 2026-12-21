@@ -17,6 +17,12 @@ public sealed class NotificationRow
     public required string TypeText { get; init; }
     public required DateTime CreatedAtUtc { get; init; }
     public required string CreatedAt { get; init; }
+
+    /// <summary>
+    /// Hatırlatmanın teslim zamanı, kullanıcının yerel saatiyle. Durum değişikliği bildirimlerinde ve teslim zamanı
+    /// kaydı olmayan bildirimlerde boştur.
+    /// </summary>
+    public required string DueAt { get; init; }
     public required bool IsRead { get; init; }
     public required string ReadText { get; init; }
     public required bool HasWorkItem { get; init; }
@@ -30,6 +36,9 @@ public sealed class NotificationRow
         TypeText = NotificationBadges.Name(notification.Type),
         CreatedAtUtc = notification.CreatedAtUtc,
         CreatedAt = UiFormats.LocalDateTime(notification.CreatedAtUtc),
+        DueAt = notification.Type != NotificationType.StatusChanged && notification.ReminderDueAtUtc is { } dueAtUtc
+            ? UiFormats.LocalDateTime(dueAtUtc)
+            : string.Empty,
         IsRead = notification.IsRead,
         ReadText = notification.IsRead ? "Okundu" : "Okunmadı",
         HasWorkItem = notification.WorkItemId is not null

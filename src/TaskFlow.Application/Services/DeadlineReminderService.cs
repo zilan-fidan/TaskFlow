@@ -1,4 +1,3 @@
-using System.Globalization;
 using TaskFlow.Application.Common;
 using TaskFlow.Application.Interfaces.Persistence;
 using TaskFlow.Application.Interfaces.Services;
@@ -84,14 +83,14 @@ public sealed class DeadlineReminderService : IDeadlineReminderService
         return ServiceResult<int>.Success(created);
     }
 
-    private static (string Title, string Message) BuildText(NotificationType type, DueWorkItemReadModel workItem)
-    {
-        var due = workItem.DueAtUtc.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
-
-        return type == NotificationType.Overdue
+    /// <summary>
+    /// Mesaj saat içermez: teslim zamanı <see cref="Notification.ReminderDueAtUtc"/> alanında UTC olarak saklanır ve
+    /// arayüzde kullanıcının yerel saatiyle ayrı gösterilir.
+    /// </summary>
+    private static (string Title, string Message) BuildText(NotificationType type, DueWorkItemReadModel workItem) =>
+        type == NotificationType.Overdue
             ? ("Görevin teslim tarihi geçti",
-                $"\"{workItem.Title}\" görevinin ({workItem.ProjectName}) teslim tarihi {due} UTC idi.")
+                $"\"{workItem.Title}\" görevinin ({workItem.ProjectName}) teslim tarihi geçti.")
             : ("Görevin teslim tarihi yaklaşıyor",
-                $"\"{workItem.Title}\" görevinin ({workItem.ProjectName}) teslim tarihi {due} UTC.");
-    }
+                $"\"{workItem.Title}\" görevinin ({workItem.ProjectName}) teslim tarihi yaklaşıyor.");
 }

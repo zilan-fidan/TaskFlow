@@ -486,6 +486,12 @@ $RECYCLE.BIN/
 *.db-wal
 *.db-shm
 *.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 
 # TaskFlow: local environment files (keep the shared example)
 .env.*

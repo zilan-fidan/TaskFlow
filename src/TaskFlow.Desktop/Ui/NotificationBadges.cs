@@ -9,7 +9,7 @@ internal static class NotificationBadges
     {
         NotificationType.DueSoon => "Teslim tarihi yaklaşıyor",
         NotificationType.Overdue => "Görev gecikti",
-        NotificationType.StatusChanged => "Durum değişti",
+        NotificationType.StatusChanged => "Görev durumu değişti",
         _ => type.ToString()
     };
 
