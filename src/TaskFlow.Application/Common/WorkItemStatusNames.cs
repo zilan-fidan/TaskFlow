@@ -3,7 +3,7 @@ using TaskFlow.Domain.Enums;
 namespace TaskFlow.Application.Common;
 
 /// <summary>Görev durumlarının kullanıcıya gösterilen Türkçe adları.</summary>
-internal static class WorkItemStatusNames
+public static class WorkItemStatusNames
 {
     public static string ToTurkish(this WorkItemStatus status) => status switch
     {

@@ -13,6 +13,17 @@ internal static class UiPalette
     public static readonly Color Muted = Color.FromArgb(0x5B, 0x64, 0x75);
     public static readonly Color Error = Color.FromArgb(0xB4, 0x23, 0x18);
     public static readonly Color Success = Color.FromArgb(0x06, 0x76, 0x47);
+    public static readonly Color Warning = Color.FromArgb(0xB5, 0x47, 0x08);
+
+    // Ana uygulama yüzeyleri
+    public static readonly Color NavyLight = Color.FromArgb(0x2B, 0x3D, 0x66);
+    public static readonly Color NavyText = Color.FromArgb(0xC9, 0xD3, 0xE6);
+    public static readonly Color NavyDisabledText = Color.FromArgb(0x7A, 0x87, 0xA3);
+    public static readonly Color Surface = Color.FromArgb(0xF4, 0xF6, 0xFA);
+    public static readonly Color Card = Color.White;
+    public static readonly Color Border = Color.FromArgb(0xE2, 0xE7, 0xEF);
+    public static readonly Color ErrorBackground = Color.FromArgb(0xFD, 0xEC, 0xEA);
+    public static readonly Color InfoBackground = Color.FromArgb(0xEA, 0xF1, 0xFE);
 
     public const string FontFamily = "Segoe UI";
 
@@ -22,5 +33,10 @@ internal static class UiPalette
     public static readonly Font Body = new(FontFamily, 10.5f);
     public static readonly Font Small = new(FontFamily, 9.5f);
     public static readonly Font Button = new(FontFamily, 11f, FontStyle.Bold);
+    public static readonly Font PageTitle = new(FontFamily, 16f, FontStyle.Bold);
+    public static readonly Font SectionTitle = new(FontFamily, 12f, FontStyle.Bold);
+    public static readonly Font StatValue = new(FontFamily, 22f, FontStyle.Bold);
+    public static readonly Font Brand = new(FontFamily, 17f, FontStyle.Bold);
+    public static readonly Font Navigation = new(FontFamily, 10.5f);
     public static readonly Font Link = new(FontFamily, 10f, FontStyle.Bold | FontStyle.Underline);
 }

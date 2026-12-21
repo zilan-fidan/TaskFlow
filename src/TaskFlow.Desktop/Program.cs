@@ -36,8 +36,6 @@ internal static class Program
         var services = new ServiceCollection()
             .AddTaskFlow(connectionString, GeminiOptions.FromEnvironment());
         services.AddSingleton<CurrentUserSession>();
-        services.AddTransient<LoginForm>();
-        services.AddTransient<MainForm>();
 
         using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -67,21 +65,45 @@ internal static class Program
         var session = serviceProvider.GetRequiredService<CurrentUserSession>();
         try
         {
-            using (var loginForm = serviceProvider.GetRequiredService<LoginForm>())
-            {
-                // Giriş ekranı kapatılırsa veya oturum açılmadıysa uygulama sonlanır; MainForm hiç oluşturulmaz.
-                if (loginForm.ShowDialog() != DialogResult.OK || !session.IsAuthenticated)
-                {
-                    return 0;
-                }
-            }
-
-            WinFormsApplication.Run(serviceProvider.GetRequiredService<MainForm>());
+            RunSessionLoop(serviceProvider, session);
             return 0;
         }
         finally
         {
             session.SignOut();
+        }
+    }
+
+    /// <summary>
+    /// Giriş → ana pencere döngüsü. "Çıkış Yap" oturumu temizleyip giriş ekranına döner; giriş ekranı veya ana
+    /// pencere başka şekilde kapatılırsa uygulama sonlanır. Formlar kök sağlayıcıda izlenmesinler diye
+    /// ActivatorUtilities ile oluşturulur ve her turda dispose edilir.
+    /// </summary>
+    private static void RunSessionLoop(IServiceProvider services, CurrentUserSession session)
+    {
+        while (true)
+        {
+            using (var loginForm = ActivatorUtilities.CreateInstance<LoginForm>(services))
+            {
+                // Oturum açılmadıysa MainForm hiç oluşturulmaz.
+                if (loginForm.ShowDialog() != DialogResult.OK || !session.IsAuthenticated)
+                {
+                    return;
+                }
+            }
+
+            bool signOutRequested;
+            using (var mainForm = ActivatorUtilities.CreateInstance<MainForm>(services))
+            {
+                WinFormsApplication.Run(mainForm);
+                signOutRequested = mainForm.SignOutRequested;
+            }
+
+            session.SignOut();
+            if (!signOutRequested)
+            {
+                return;
+            }
         }
     }
 

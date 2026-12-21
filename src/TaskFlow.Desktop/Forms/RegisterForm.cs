@@ -180,7 +180,7 @@ public sealed class RegisterForm : BusyFormBase
             Email = _email.Text,
             Password = _password.Text
         };
-        var result = await _operations.RunAsync<IAuthenticationService, AuthenticationResult>(
+        var result = await _operations.RunInBackgroundAsync<IAuthenticationService, AuthenticationResult>(
             (authentication, token) => authentication.RegisterAsync(request, token),
             cancellationToken);
 

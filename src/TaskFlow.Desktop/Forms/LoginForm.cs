@@ -110,7 +110,7 @@ public sealed class LoginForm : BusyFormBase
 
         // Doğrulama kuralları AuthenticationService'tedir; burada tekrarlanmaz.
         var request = new LoginRequest { Email = _email.Text, Password = _password.Text };
-        var result = await _operations.RunAsync<IAuthenticationService, AuthenticationResult>(
+        var result = await _operations.RunInBackgroundAsync<IAuthenticationService, AuthenticationResult>(
             (authentication, token) => authentication.LoginAsync(request, token),
             cancellationToken);
 
